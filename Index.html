@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>InventariSekolah App</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>  
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+
+  <!-- <?!= include('css'); ?> -->
+  
+  <style>
+    /* Tambahan Custom CSS untuk Transisi Sidebar */
+    .sidebar-transition { transition: transform 0.3s ease-in-out; }
+    .sidebar-closed { transform: translateX(-100%); }
+    .sidebar-open { transform: translateX(0); }
+  </style>
+</head>
+
+<body class="bg-gradient-to-br from-emerald-50 to-teal-100 min-h-screen text-gray-700 overflow-hidden relative font-[Outfit]">
+
+  <!-- PRINT AREA (Multifungsi: Label / Dokumen) -->
+  <div id="print-area"></div>
+
+  <!-- LOADER -->
+  <div id="global-loader" class="fixed inset-0 z-[100] flex items-center justify-center bg-white/80 backdrop-blur-sm" style="display:none;">
+    <div class="flex flex-col items-center"><div class="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div><p class="mt-3 text-sm font-semibold text-emerald-700">Memuat...</p></div>
+  </div>
+
+  <!-- LANDING -->
+  <div id="page-landing" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center page-section">
+      <div class="mb-10 animate-float relative z-10">
+         <img id="landing-logo" src="https://img.icons8.com/3d-fluency/94/school-building.png" class="w-24 h-24 mx-auto mb-4 drop-shadow-xl">
+         <h1 class="text-3xl font-extrabold text-gray-800 tracking-tight" id="landing-school-name">InventariSekolah</h1>
+         <p class="text-sm text-gray-500">Sistem Manajemen Aset & Inventaris</p>
+      </div>
+      <!-- Button dengan fungsi pancingan izin kamera -->
+      <button onclick="handleCameraPermission()" class="relative group active:scale-95 transition-all duration-300 mb-12 z-50 cursor-pointer">
+        <div class="absolute -inset-1 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full blur opacity-40 group-hover:opacity-75 transition duration-200 pointer-events-none"></div>
+        <div class="relative w-32 h-32 bg-white rounded-full flex flex-col items-center justify-center shadow-2xl border-4 border-white">
+          <i class="fa-solid fa-qrcode text-5xl text-gray-800 mb-1"></i>
+          <span class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Scan Cek</span>
+        </div>
+      </button>
+      <button onclick="APP.nav('login')" class="flex items-center gap-2 px-8 py-3 bg-white/60 backdrop-blur-md border border-white rounded-full shadow-sm hover:bg-white hover:shadow-md transition text-sm font-bold text-gray-600 z-50 cursor-pointer relative"><i class="fa-solid fa-right-to-bracket text-emerald-500"></i> Login Staff</button>
+      <div class="absolute bottom-6 text-xs text-gray-400 z-10">&copy; 2026 5.anwar</div>
+  </div>
+
+  <!-- LOGIN -->
+  <div id="page-login" class="fixed inset-0 z-50 flex items-center justify-center p-6 hidden page-section">
+    <div class="glass-card w-full max-w-sm p-8 shadow-2xl relative animate-slideUp">
+      <button onclick="APP.nav('landing')" class="absolute top-4 left-4 text-gray-400 hover:text-gray-600"><i class="fa-solid fa-arrow-left"></i></button>
+      <div class="text-center mb-8"><h1 class="text-2xl font-extrabold text-gray-800">Login Staff</h1><p class="text-sm text-gray-500">Masuk untuk mengelola data</p></div>
+      <div class="space-y-4">
+        <div><label class="block text-xs font-bold text-gray-500 mb-1">USERNAME</label><input type="text" id="username" class="w-full px-4 py-3 rounded-xl bg-white/50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" placeholder="admin"></div>
+        <div><label class="block text-xs font-bold text-gray-500 mb-1">PASSWORD</label><input type="password" id="password" class="w-full px-4 py-3 rounded-xl bg-white/50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition" placeholder="••••••"></div>
+        <button onclick="APP.doLogin()" class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold rounded-xl shadow-lg transform active:scale-95 transition-all">MASUK SISTEM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCANNER FULLSCREEN -->
+  <div id="page-scan" class="fixed inset-0 z-[80] bg-black hidden page-section flex flex-col">
+    <div class="absolute top-0 left-0 right-0 p-4 z-20 flex justify-between items-center bg-gradient-to-b from-black/80 to-transparent">
+        <button onclick="APP.closeScanner()" class="w-10 h-10 rounded-full bg-white/20 backdrop-blur text-white flex items-center justify-center cursor-pointer hover:bg-white/30 transition"><i class="fa-solid fa-arrow-left"></i></button>
+        <span class="text-white font-bold text-lg tracking-wide drop-shadow-md">SCAN QR CODE</span>
+        <div class="w-10"></div>
+    </div>
+    <div id="scanner-container" class="flex-1 relative bg-black w-full h-full"></div>
+    <div id="scanner-error-msg" class="absolute inset-0 flex flex-col items-center justify-center text-white hidden pointer-events-none z-10 bg-black/80"><i class="fa-solid fa-video-slash text-4xl mb-3 text-gray-400"></i><p>Kamera tidak dapat diakses.</p><p class="text-xs text-gray-500 mt-1">Pastikan izin kamera aktif.</p></div>
+    <div class="scan-overlay"><div class="scan-corner tl"></div><div class="scan-corner tr"></div><div class="scan-corner bl"></div><div class="scan-corner br"></div><div class="absolute left-0 w-full h-0.5 bg-emerald-400 shadow-[0_0_15px_#34d399] animate-scan" style="position: relative; top:0;"></div></div>
+    <div class="absolute bottom-10 left-0 right-0 text-center text-white/80 text-sm z-20 font-medium drop-shadow-md">Arahkan kamera ke QR Code Barang</div>
+  </div>
+
+  <!-- MAIN APP CONTAINER -->
+  <div id="main-app" class="hidden h-screen flex flex-col page-section overflow-hidden bg-gray-50/50">
+    
+    <!-- 2. DESKTOP HEADER (KHUSUS PC/LAPTOP) -->
+    <header class="hidden md:flex items-center justify-between px-6 py-4 bg-white/70 backdrop-blur-md border-b border-white/50 sticky top-0 z-30 shadow-sm shrink-0">
+        <div class="flex items-center gap-4">
+            <button onclick="APP.toggleSidebar()" class="w-10 h-10 rounded-xl hover:bg-emerald-50 text-gray-600 hover:text-emerald-600 transition flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-bars text-xl"></i>
+            </button>
+            <div class="flex items-center gap-2">
+                <img id="header-logo" src="" class="w-8 h-8 object-contain">
+                <h1 class="text-lg font-extrabold text-gray-800 tracking-tight">InventariSekolah</h1>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <span id="header-user-name" class="text-sm font-bold text-gray-600">Admin</span>
+            <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 font-bold border border-emerald-200">
+                <i class="fa-solid fa-user"></i>
+            </div>
+        </div>
+    </header>
+
+    <!-- 3. SIDEBAR DRAWER (KHUSUS PC/LAPTOP) -->
+    <div id="desktop-sidebar-overlay" onclick="APP.toggleSidebar()" class="fixed inset-0 bg-black/50 z-[60] hidden md:hidden"></div>
+    <aside id="desktop-sidebar" class="fixed top-0 left-0 h-full w-64 bg-white/95 backdrop-blur-xl border-r border-gray-200 z-[70] shadow-2xl sidebar-transition sidebar-closed flex flex-col pt-20 pb-6 px-4 hidden md:flex">
+        <button onclick="APP.toggleSidebar()" class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-500 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+        
+        <div class="flex-1 space-y-2">
+            <button class="nav-link-desk w-full text-left px-4 py-3 rounded-xl hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 font-bold transition flex items-center gap-3" data-target="home"><i class="fa-solid fa-house w-6 text-center"></i> Dashboard</button>
+            <button class="nav-link-desk w-full text-left px-4 py-3 rounded-xl hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 font-bold transition flex items-center gap-3" data-target="assets"><i class="fa-solid fa-box-open w-6 text-center"></i> Data Aset</button>
+            <button class="nav-link-desk w-full text-left px-4 py-3 rounded-xl hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 font-bold transition flex items-center gap-3" data-target="scan"><i class="fa-solid fa-qrcode w-6 text-center"></i> Scan QR</button>
+            <div class="h-px bg-gray-200 my-2"></div>
+            <button class="nav-link-desk w-full text-left px-4 py-3 rounded-xl hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 font-bold transition flex items-center gap-3" data-target="settings"><i class="fa-solid fa-gear w-6 text-center"></i> Pengaturan</button>
+            <button class="nav-link-desk w-full text-left px-4 py-3 rounded-xl hover:bg-emerald-50 hover:text-emerald-600 text-gray-600 font-bold transition flex items-center gap-3" data-target="profile"><i class="fa-solid fa-user w-6 text-center"></i> Akun Saya</button>
+        </div>
+        <button onclick="APP.doLogout()" class="w-full py-3 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition flex items-center justify-center gap-2"><i class="fa-solid fa-right-from-bracket"></i> Keluar</button>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <main class="flex-1 overflow-y-auto no-scrollbar relative p-5 pt-6 pb-28 md:p-8 md:pb-8">
+      
+      
+      <!-- PAGE: HOME (PREMIUM DASHBOARD) -->
+      <!-- PAGE: HOME (PREMIUM DASHBOARD + LOG) -->
+      <section id="page-home" class="sub-page animate-fadeUp max-w-7xl mx-auto">
+        
+        <!-- HEADER MOBILE -->
+        <div class="md:hidden pt-2 pb-6 flex items-center justify-between">
+            <div>
+                <h2 class="text-xl font-black text-gray-800 uppercase tracking-tight">HALLO, <span id="mobile-user-name">ADMIN</span></h2>
+                <p class="text-xs text-gray-500 font-medium" id="mobile-date">Senin, 1 Januari 2024</p>
+            </div>
+            <button onclick="APP.doLogout()" class="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-500 to-orange-400 text-white shadow-lg shadow-rose-500/30 flex items-center justify-center active:scale-90 transition transform hover:rotate-90">
+                <i class="fa-solid fa-power-off"></i>
+            </button>
+        </div>
+
+        <!-- HEADER DESKTOP -->
+        <div class="hidden md:flex mb-6 justify-between items-end">
+           <div><h2 class="text-2xl font-extrabold text-gray-800">Dashboard</h2><p class="text-sm text-gray-500">Ringkasan statistik aset sekolah</p></div>
+        </div>
+
+        <!-- STATS CARD (DARK) -->
+        <!-- STATS CARD (DARK) -->
+        <div class="mb-6">
+          <div class="bg-[#1a1a1a] text-white p-6 rounded-3xl shadow-2xl relative overflow-hidden group">
+            <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+            
+            <div class="relative z-10 flex flex-col md:flex-row justify-between gap-6">
+                <!-- Kiri: Nilai Aset -->
+                <div>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">TOTAL NILAI ASET</p>
+                    <h3 class="text-3xl md:text-4xl font-black tracking-tight mb-1" id="stat-total-value">Rp 0</h3>
+                    <p class="text-xs text-gray-500 font-medium">Akumulasi Nilai Aset</p>
+                </div>
+
+                <!-- Kanan: Unit & Progress Bar -->
+                <div class="flex flex-col justify-end md:w-1/2">
+                    <div class="flex items-end justify-between mb-2">
+                        <div class="text-right ml-auto">
+                            <h3 class="text-4xl font-black leading-none" id="stat-total-asset">0</h3>
+                        </div>
+                        <div class="text-right ml-2 mb-1">
+                            <p class="text-xs font-bold text-emerald-500 uppercase">Total Unit</p>
+                            <p class="text-[10px] text-gray-400" id="stat-percent">100%</p>
+                        </div>
+                    </div>
+
+                    <!-- PROGRESS BAR VISUAL -->
+                    <div class="w-full h-3 bg-gray-700 rounded-full overflow-hidden flex">
+                        <div id="bar-good" class="h-full bg-emerald-500 transition-all duration-1000" style="width: 50%"></div>
+                        <div id="bar-bad" class="h-full bg-rose-600 transition-all duration-1000" style="width: 50%"></div>
+                    </div>
+                    
+                    <!-- RINCIAN KONDISI (YANG TADI HILANG) -->
+                    <div class="flex justify-between mt-2 text-[10px] font-bold uppercase tracking-wider">
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-2 h-2 rounded-full bg-emerald-500"></div> 
+                            <span class="text-gray-400">Baik: <span id="stat-good-cond" class="text-white">0</span></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-gray-400">Rusak: <span id="stat-bad-cond" class="text-white">0</span></span> 
+                            <div class="w-2 h-2 rounded-full bg-rose-600"></div>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MENU UTAMA (4 KOLOM - MINI) -->
+        <div class="grid grid-cols-4 gap-2 md:gap-4 mb-6">
+            <button onclick="APP.openForm('add')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white transition active:scale-95 text-gray-600 bg-white/60">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shadow-sm"><i class="fa-solid fa-plus text-lg"></i></div>
+                <span class="text-[10px] font-bold uppercase">Tambah</span>
+            </button>
+            <button onclick="APP.nav('print')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white transition active:scale-95 text-gray-600 bg-white/60">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm"><i class="fa-solid fa-print text-lg"></i></div>
+                <span class="text-[10px] font-bold uppercase">Label QR</span>
+            </button>
+            <button onclick="APP.nav('report')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white transition active:scale-95 text-gray-600 bg-white/60">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shadow-sm"><i class="fa-solid fa-file-pdf text-lg"></i></div>
+                <span class="text-[10px] font-bold uppercase">Laporan</span>
+            </button>
+            <button onclick="APP.downloadExcel()" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white transition active:scale-95 text-gray-600 bg-white/60">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-sm"><i class="fa-solid fa-file-csv text-lg"></i></div>
+                <span class="text-[10px] font-bold uppercase">Export</span>
+            </button>
+        </div>
+
+        <!-- LOG AKTIFITAS TERBARU -->
+        <div>
+            <div class="flex items-center justify-between mb-3 px-1">
+                <h4 class="text-sm font-extrabold text-gray-700 uppercase tracking-wide">Riwayat Aktifitas</h4>
+                <span class="text-[10px] text-gray-400 bg-white px-2 py-1 rounded-full border border-gray-100 shadow-sm"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Terkini</span>
+            </div>
+            
+            <div class="glass-card p-0 overflow-hidden bg-white/80">
+                <div id="activity-log-list" class="divide-y divide-gray-100">
+                    <!-- Loading State -->
+                    <div class="p-4 text-center text-xs text-gray-400 animate-pulse">Memuat riwayat...</div>
+                </div>
+            </div>
+        </div>
+
+      </section>
+
+      <!-- PAGE: PRINT (INLINE BUTTON LAYOUT) -->
+      <section id="page-print" class="sub-page hidden animate-fadeUp max-w-4xl mx-auto">
+          <div class="flex items-center gap-3 mb-5"><button onclick="APP.nav('home')" class="w-8 h-8 rounded-full bg-white border flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></button><h2 class="text-xl font-extrabold text-gray-800">Cetak Label QR</h2></div>
+          
+          <div class="glass-card p-4 mb-4 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div class="md:col-span-1"><label class="label-text">Kategori</label><select id="filter-kib" class="input-field print-filter"><option value="">Semua KIB</option></select></div>
+              <div class="md:col-span-1"><label class="label-text">Sumber</label><select id="filter-source" class="input-field print-filter"><option value="">Semua Sumber</option></select></div>
+              <div class="md:col-span-1"><label class="label-text">Lokasi</label><select id="filter-loc" class="input-field print-filter"><option value="">Semua Lokasi</option></select></div>
+              
+              <!-- KOLOM TOMBOL AKSI (SWAP BUTTONS) -->
+              <div class="md:col-span-1">
+                  <!-- Tombol 1: Tampilkan Data (Default) -->
+                  <button id="btn-show-data" onclick="APP.applyPrintFilter()" class="w-full py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold shadow-md hover:bg-indigo-700 transition">
+                      TAMPILKAN DATA
+                  </button>
+                  
+                  <!-- Tombol 2: Cetak Sekarang (Hidden Default) -->
+                  <button id="btn-exec-print" onclick="window.print()" class="hidden w-full py-2.5 bg-gray-800 text-white rounded-lg text-sm font-bold shadow-md hover:bg-gray-900 transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-print"></i> CETAK SEKARANG
+                  </button>
+              </div>
+          </div>
+
+          <div id="print-result-container" class="hidden">
+              <div class="flex justify-between items-center mb-2 px-1"><div class="flex items-center gap-2"><input type="checkbox" id="check-all" onchange="APP.toggleAllPrint(this)" class="w-4 h-4 text-indigo-600 rounded"><label for="check-all" class="text-xs font-bold text-gray-600">Pilih Semua</label></div><span id="print-count" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded">0 Item</span></div>
+              <!-- List -->
+              <div id="print-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pb-20"></div>
+          </div>
+          
+          <!-- Tombol Floating Lama DIHAPUS -->
+      </section>
+
+      <!-- PAGE: REPORT (DOCUMENT) -->
+      <section id="page-report" class="sub-page hidden animate-fadeUp max-w-3xl mx-auto">
+          <div class="flex items-center gap-3 mb-5"><button onclick="APP.nav('home')" class="w-8 h-8 rounded-full bg-white border flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></button><h2 class="text-xl font-extrabold text-gray-800">Buat Laporan</h2></div>
+          <div class="glass-card p-6 space-y-4 mb-6">
+              <div><label class="label-text">Judul Laporan</label><input type="text" id="rpt-title" class="input-field" placeholder="Contoh: Laporan Aset IT 2024"></div>
+              <div class="grid grid-cols-2 md:grid-cols-2 gap-4"><div><label class="label-text">Kategori</label><select id="rpt-kib" class="input-field"><option value="">Semua</option></select></div><div><label class="label-text">Sumber Dana</label><select id="rpt-source" class="input-field"><option value="">Semua</option></select></div></div>
+              <div class="grid grid-cols-2 md:grid-cols-2 gap-4"><div><label class="label-text">Lokasi</label><select id="rpt-loc" class="input-field"><option value="">Semua</option></select></div><div><label class="label-text">Kondisi</label><select id="rpt-cond" class="input-field"><option value="">Semua</option></select></div></div>
+              <div><label class="label-text">Tahun Perolehan</label><input type="number" id="rpt-year" class="input-field" placeholder="Semua Tahun"></div>
+              <button onclick="APP.printReportDirectly()" class="w-full py-3 bg-rose-600 text-white font-bold rounded-xl shadow-lg mt-2 flex items-center justify-center gap-2 hover:bg-rose-700 transition"><i class="fa-solid fa-print"></i> CETAK LAPORAN</button>
+          </div>
+      </section>
+
+      <!-- PAGE: ASSETS -->
+      <section id="page-assets" class="sub-page hidden animate-fadeUp max-w-7xl mx-auto">
+          <div class="sticky top-0 z-30 pb-4 bg-gradient-to-b from-[#f0fdf4] via-[#f0fdf4] to-transparent">
+            <div class="flex justify-between items-center mb-4"><h2 class="text-xl font-extrabold text-gray-800">Data Aset</h2><div class="text-xs px-2 py-1 bg-white rounded border border-gray-200 cursor-pointer hover:bg-gray-50" onclick="APP.refreshData()"><i class="fa-solid fa-rotate-right mr-1"></i> Refresh</div></div>
+            <div class="relative"><i class="fa-solid fa-search absolute left-4 top-3.5 text-gray-400"></i><input type="text" id="search-input" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white/80 backdrop-blur border border-gray-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-sm text-sm" placeholder="Cari berdasarkan Nama, ID, atau Lokasi..."></div>
+          </div>
+          
+          <!-- Asset Grid: 1 Kolom (Mobile) -> 2 Kolom (Tablet) -> 3 Kolom (Desktop) -->
+          <div id="asset-list-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pb-20"></div>
+          
+          <button id="fab-add" class="fixed bottom-24 right-5 md:bottom-10 md:right-10 w-14 h-14 bg-emerald-600 text-white rounded-full shadow-lg shadow-emerald-600/30 flex items-center justify-center text-xl active:scale-90 hover:scale-105 transition z-30"><i class="fa-solid fa-plus"></i></button>
+      </section>
+
+            <!-- PAGE: SETTINGS (REVISI TOMBOL MOBILE DI BAWAH) -->
+      <section id="page-settings" class="sub-page hidden animate-fadeUp max-w-7xl mx-auto">
+         <div class="flex items-center gap-3 mb-6">
+             <div class="w-1 h-8 bg-emerald-500 rounded-full"></div>
+             <h2 class="text-xl font-extrabold text-gray-800">Pengaturan Sekolah</h2>
+         </div>
+
+         <form id="form-settings" class="pb-20 md:pb-10"> <!-- Tambah padding bawah di mobile -->
+             <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                 
+                 <!-- KOLOM 1: BRANDING -->
+                 <div class="md:col-span-4 lg:col-span-3">
+                     <div class="glass-card p-6 flex flex-col items-center text-center h-full">
+                         <h4 class="font-bold text-gray-400 text-[10px] uppercase tracking-widest mb-6">Identitas Visual</h4>
+                         <div class="relative group cursor-pointer mb-4">
+                             <div class="absolute -inset-2 bg-gradient-to-tr from-emerald-400 to-teal-400 rounded-full blur opacity-20 group-hover:opacity-40 transition duration-200"></div>
+                             <img id="img-preview" src="" class="relative w-36 h-36 rounded-full border-4 border-white shadow-xl object-cover bg-white">
+                             <label for="set-logo-file" class="absolute bottom-0 right-0 w-10 h-10 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full flex items-center justify-center border-4 border-white shadow-md cursor-pointer transition transform hover:scale-110">
+                                 <i class="fa-solid fa-camera text-sm"></i>
+                             </label>
+                         </div>
+                         <input type="file" id="set-logo-file" accept="image/*" class="hidden"><input type="hidden" id="set-logo-url">
+                         <p class="text-xs text-gray-500 mb-8 px-4">Format PNG/JPG (Max 2MB)</p>
+
+                         <!-- TOMBOL SIMPAN DESKTOP (Hidden di Mobile) -->
+                         <button type="submit" class="hidden md:flex w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-700 transition items-center justify-center gap-2 mt-auto transform active:scale-95">
+                             <i class="fa-solid fa-floppy-disk"></i> SIMPAN PENGATURAN
+                         </button>
+                     </div>
+                 </div>
+
+                 <!-- KOLOM 2: DATA INSTANSI -->
+                 <div class="md:col-span-8 lg:col-span-5">
+                     <div class="glass-card p-6 h-full border-t-4 border-t-emerald-500">
+                         <h4 class="font-bold text-gray-700 text-sm uppercase border-b pb-3 mb-5 flex items-center gap-2">
+                             <i class="fa-solid fa-school text-emerald-600"></i> Informasi Instansi
+                         </h4>
+                         <div class="space-y-4">
+                             <div><label class="label-text">Nama Sekolah</label><input type="text" id="set-school-name" class="input-field font-bold text-gray-800" required></div>
+                             <div><label class="label-text">Alamat Lengkap</label><textarea id="set-school-addr" class="input-field resize-none" rows="2"></textarea></div>
+                             <div class="grid grid-cols-2 gap-3">
+                                 <div><label class="label-text">Kabupaten</label><input type="text" id="set-kab" class="input-field"></div>
+                                 <div><label class="label-text">Kota/Provinsi</label><input type="text" id="set-kota" class="input-field"></div>
+                             </div>
+                             <div><label class="label-text">No. Telepon</label><input type="text" id="set-telp" class="input-field"></div>
+                         </div>
+                     </div>
+                 </div>
+
+                 <!-- KOLOM 3: PEJABAT -->
+                 <div class="md:col-span-12 lg:col-span-4">
+                     <div class="glass-card p-6 h-full border-t-4 border-t-indigo-500 flex flex-col">
+                         <h4 class="font-bold text-gray-700 text-sm uppercase border-b pb-3 mb-5 flex items-center gap-2">
+                             <i class="fa-solid fa-user-tie text-indigo-600"></i> Pejabat
+                         </h4>
+                         <div class="space-y-5 mb-6">
+                             <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                                 <p class="text-[10px] font-bold text-indigo-400 uppercase mb-2">Kepala Sekolah</p>
+                                 <input type="text" id="set-kepsek" class="input-field bg-white mb-2" placeholder="Nama">
+                                 <input type="text" id="set-nip-kepsek" class="input-field bg-white text-xs" placeholder="NIP">
+                             </div>
+                             <div class="bg-orange-50/50 p-4 rounded-xl border border-orange-100">
+                                 <p class="text-[10px] font-bold text-orange-400 uppercase mb-2">Kepala Sarpras</p>
+                                 <input type="text" id="set-sarpras" class="input-field bg-white mb-2" placeholder="Nama">
+                                 <input type="text" id="set-nip-sarpras" class="input-field bg-white text-xs" placeholder="NIP">
+                             </div>
+                         </div>
+
+                         <!-- TOMBOL SIMPAN MOBILE (Hanya muncul di Mobile/bawah kolom 3) -->
+                         <button type="submit" class="md:hidden mt-auto w-full py-4 bg-emerald-600 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 active:scale-95">
+                             <i class="fa-solid fa-floppy-disk"></i> SIMPAN PENGATURAN
+                         </button>
+                     </div>
+                 </div>
+
+             </div>
+         </form>
+      </section>
+
+      <!-- PAGE: PROFILE (REVISI TOMBOL MOBILE DI BAWAH) -->
+      <section id="page-profile" class="sub-page hidden animate-fadeUp max-w-5xl mx-auto">
+          <h2 class="text-xl font-extrabold text-gray-800 mb-5">Pengaturan Akun</h2>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+              
+              <!-- PANEL KIRI -->
+              <div class="md:col-span-1">
+                  <div class="flex flex-col items-center text-center h-full pt-4 md:pt-10">
+                      <div class="relative w-28 h-28 bg-white rounded-full flex items-center justify-center text-emerald-600 text-5xl mb-5 shadow-2xl border-4 border-white/80">
+                          <i class="fa-solid fa-user-shield"></i>
+                          <div class="absolute bottom-1 right-1 w-6 h-6 bg-emerald-500 border-4 border-white rounded-full"></div>
+                      </div>
+                      <h3 id="profile-name" class="font-extrabold text-2xl text-gray-800 tracking-tight">Admin User</h3>
+                      <span id="profile-role-badge" class="px-4 py-1 bg-white/60 backdrop-blur border border-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold mt-2 uppercase tracking-wide shadow-sm">Administrator</span>
+                      
+                      <!-- TOMBOL DESKTOP (Hanya muncul di md ke atas) -->
+                      <div class="mt-8 w-full max-w-xs hidden md:block">
+                          <button type="button" onclick="APP.saveProfile()" class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg hover:bg-emerald-700 transition flex items-center justify-center gap-2 transform active:scale-95">
+                              <i class="fa-solid fa-floppy-disk"></i> SIMPAN PERUBAHAN
+                          </button>
+                      </div>
+                  </div>
+              </div>
+
+              <!-- PANEL KANAN: FORM -->
+              <div class="md:col-span-2">
+                  <div class="glass-card p-6 md:p-10">
+                      <h4 class="font-bold text-gray-700 text-sm uppercase border-b pb-4 mb-6">Edit Profil & Keamanan</h4>
+                      <form id="form-profile" class="space-y-6">
+                          <input type="hidden" id="old-username">
+                          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                              <div class="md:col-span-2">
+                                  <label class="label-text">Nama Lengkap</label>
+                                  <input type="text" id="prof-nama" class="input-field" required>
+                              </div>
+                              <div>
+                                  <label class="label-text">Username Login</label>
+                                  <input type="text" id="prof-username" class="input-field" required>
+                              </div>
+                              <div>
+                                  <label class="label-text">Password Baru</label>
+                                  <div class="relative">
+                                      <input type="password" id="prof-password" class="input-field pr-10" placeholder="Biarkan kosong jika tetap">
+                                      <div class="absolute right-0 top-0 pr-3 h-full flex items-center cursor-pointer text-gray-400 hover:text-emerald-600" onclick="APP.togglePass()">
+                                          <i class="fa-solid fa-eye"></i>
+                                      </div>
+                                  </div>
+                                  <p class="text-[10px] text-gray-400 mt-1 italic">*Minimal 6 karakter</p>
+                              </div>
+                          </div>
+
+                          <!-- TOMBOL MOBILE (Hanya muncul di bawah md / HP) -->
+                          <div class="pt-4 space-y-3 md:hidden">
+                              <button type="submit" class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2 active:scale-95">
+                                  <i class="fa-solid fa-floppy-disk"></i> SIMPAN PERUBAHAN
+                              </button>
+                          </div>
+
+                      </form>
+                  </div>
+              </div>
+
+          </div>
+      </section>
+
+      <!-- PAGE: FORM -->
+      <section id="page-form" class="sub-page hidden animate-slideUp pb-20 max-w-2xl mx-auto">
+          <div class="flex items-center gap-3 mb-5"><button onclick="APP.nav('assets')" class="w-8 h-8 rounded-full bg-white border flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></button><h2 class="text-xl font-extrabold text-gray-800" id="form-title">Tambah Aset</h2></div>
+          <form id="form-aset" class="space-y-4"><input type="hidden" id="form-mode"><input type="hidden" id="form-id">
+              <div class="text-center mb-4"><div class="relative w-full h-48 bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center overflow-hidden mb-2 group hover:border-emerald-400 transition cursor-pointer"><img id="aset-preview" class="w-full h-full object-cover hidden"><div id="aset-placeholder" class="text-gray-400 flex flex-col items-center group-hover:text-emerald-500"><i class="fa-solid fa-camera text-3xl mb-2"></i><span class="text-xs">Tap untuk foto</span></div><input type="file" id="inp-photo-file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer z-10"><input type="hidden" id="inp-photo-url"></div></div>
+              <div class="glass-card p-6 space-y-3"><div><label class="label-text">Nama Barang</label><input type="text" id="inp-name" class="input-field" required placeholder="Contoh: Laptop Acer..."></div><div class="grid grid-cols-2 gap-3"><div><label class="label-text">Kategori (KIB)</label><select id="inp-kib" class="input-field"></select></div><div><label class="label-text">Merk/Tipe</label><input type="text" id="inp-merk" class="input-field"></div></div><div class="grid grid-cols-2 gap-3"><div><label class="label-text">Ukuran/Spek</label><input type="text" id="inp-size" class="input-field"></div><div><label class="label-text">Tahun Perolehan</label><input type="number" id="inp-year" class="input-field" placeholder="2024"></div></div></div>
+              <div class="glass-card p-6 space-y-3"><div class="grid grid-cols-3 gap-3"><div class="col-span-1"><label class="label-text">Jumlah</label><input type="number" id="inp-qty" class="input-field font-bold text-center" required></div><div class="col-span-2"><label class="label-text">Satuan</label><select id="inp-unit" class="input-field"></select></div></div><div><label class="label-text">Sumber Dana</label><select id="inp-source" class="input-field"></select></div><div><label class="label-text">Harga Satuan (Rp)</label><input type="number" id="inp-price" class="input-field" placeholder="0"></div></div>
+              <div class="glass-card p-6 space-y-3"><div><label class="label-text">Lokasi Barang</label><select id="inp-loc" class="input-field"></select></div><div><label class="label-text">Kondisi</label><select id="inp-cond" class="input-field"></select></div></div>
+              <button type="submit" class="w-full py-4 bg-emerald-600 text-white font-bold rounded-xl shadow-lg text-lg hover:bg-emerald-700 transition">SIMPAN DATA</button>
+          </form>
+      </section>
+
+    </main>
+
+    <!-- MOBILE NAV (Bottom) - Hanya muncul di mobile -->
+    <nav class="md:hidden fixed bottom-0 w-full bg-white/90 backdrop-blur-md border-t border-gray-200 py-2 px-6 flex justify-between items-center z-40 pb-safe">
+        <button class="nav-link flex flex-col items-center gap-1 text-emerald-600 font-bold w-16 transition" data-target="home"><i class="fa-solid fa-house text-lg"></i><span class="text-[10px]">Home</span></button>
+        <button class="nav-link flex flex-col items-center gap-1 text-gray-400 w-16 hover:text-emerald-500 transition" data-target="assets"><i class="fa-solid fa-box-open text-lg"></i><span class="text-[10px]">Aset</span></button>
+        <button class="nav-link -mt-8 w-14 h-14 bg-gray-800 text-white rounded-full flex items-center justify-center shadow-lg border-4 border-[#f0fdf4] active:scale-95 transition" data-target="scan"><i class="fa-solid fa-qrcode text-xl"></i></button>
+        <button class="nav-link flex flex-col items-center gap-1 text-gray-400 w-16 hover:text-emerald-500 transition" data-target="settings"><i class="fa-solid fa-gear text-lg"></i><span class="text-[10px]">Atur</span></button>
+        <button class="nav-link flex flex-col items-center gap-1 text-gray-400 w-16 hover:text-emerald-500 transition" data-target="profile"><i class="fa-solid fa-user text-lg"></i><span class="text-[10px]">Akun</span></button>
+    </nav>
+  </div>
+
+    <!-- MODAL DETAIL (MODERN PRODUCT SHEET STYLE) -->
+    <!-- MODAL DETAIL (UNIFIED CLEAN PASTEL STYLE) -->
+  <div id="modal-detail" class="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm hidden flex items-end md:items-center justify-center p-0 md:p-4">
+      
+      <!-- Card Container -->
+      <div class="bg-white w-full h-[95vh] md:h-auto md:max-h-[90vh] md:max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden relative flex flex-col animate-slideUp">
+          
+          <!-- 1. HEADER & HERO IMAGE -->
+          <div class="relative bg-white pt-6 pb-2 px-6 flex flex-col items-center shrink-0 z-10">
+              <!-- Handle Bar (Mobile) -->
+              <div class="w-12 h-1.5 bg-gray-100 rounded-full mb-4 md:hidden"></div>
+              
+              <!-- Close Button -->
+              <button class="btn-close-modal absolute top-6 right-6 w-10 h-10 bg-gray-50 text-gray-400 rounded-full flex items-center justify-center hover:bg-red-50 hover:text-red-500 transition">
+                  <i class="fa-solid fa-xmark text-lg"></i>
+              </button>
+
+              <!-- Image Placeholder (Circle/Rounded) -->
+              <div class="w-32 h-32 md:w-40 md:h-40 rounded-[2rem] bg-gray-50 border-4 border-white shadow-xl flex items-center justify-center overflow-hidden relative mb-4">
+                  <img id="detail-img" class="w-full h-full object-cover hidden">
+                  <!-- Fallback Icon -->
+                  <i id="detail-icon" class="fa-solid fa-box text-5xl text-gray-200"></i>
+              </div>
+
+              <!-- Main Info -->
+              <div class="text-center">
+                  <h3 id="detail-title" class="text-2xl font-black text-gray-800 leading-tight mb-1">Nama Barang</h3>
+                  <div id="detail-id" class="inline-block px-3 py-1 bg-gray-100 text-gray-500 rounded-lg text-xs font-mono font-bold tracking-widest">INV-000-000</div>
+              </div>
+          </div>
+
+          <!-- 2. SCROLLABLE CONTENT (PASTEL GRID) -->
+          <div class="flex-1 overflow-y-auto no-scrollbar px-6 py-2">
+              
+              <!-- Grid 4 Kolom Pastel -->
+              <div class="grid grid-cols-2 gap-4 mt-2 mb-6">
+                  <!-- Lokasi (Biru) -->
+                  <div class="p-4 rounded-3xl bg-[#F0F7FF] border border-blue-50 flex flex-col items-center text-center gap-1">
+                      <div class="w-8 h-8 rounded-full bg-white text-blue-400 flex items-center justify-center shadow-sm mb-1"><i class="fa-solid fa-location-dot"></i></div>
+                      <span class="text-[10px] font-bold text-blue-300 uppercase tracking-wider">LOKASI</span>
+                      <span id="detail-loc" class="text-sm font-bold text-gray-700 leading-tight">-</span>
+                  </div>
+
+                  <!-- Kondisi (Merah/Rose) -->
+                  <div class="p-4 rounded-3xl bg-[#FFF0F3] border border-rose-50 flex flex-col items-center text-center gap-1">
+                      <div class="w-8 h-8 rounded-full bg-white text-rose-400 flex items-center justify-center shadow-sm mb-1"><i class="fa-solid fa-heart-pulse"></i></div>
+                      <span class="text-[10px] font-bold text-rose-300 uppercase tracking-wider">KONDISI</span>
+                      <span id="detail-cond" class="text-sm font-bold text-gray-700 leading-tight">-</span>
+                  </div>
+
+                  <!-- Sumber (Ungu) -->
+                  <div class="p-4 rounded-3xl bg-[#FAF5FF] border border-purple-50 flex flex-col items-center text-center gap-1">
+                      <div class="w-8 h-8 rounded-full bg-white text-purple-400 flex items-center justify-center shadow-sm mb-1"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                      <span class="text-[10px] font-bold text-purple-300 uppercase tracking-wider">SUMBER</span>
+                      <span id="detail-source" class="text-sm font-bold text-gray-700 leading-tight">-</span>
+                  </div>
+
+                  <!-- Tahun (Oranye) -->
+                  <div class="p-4 rounded-3xl bg-[#FFF7ED] border border-orange-50 flex flex-col items-center text-center gap-1">
+                      <div class="w-8 h-8 rounded-full bg-white text-orange-400 flex items-center justify-center shadow-sm mb-1"><i class="fa-regular fa-calendar-check"></i></div>
+                      <span class="text-[10px] font-bold text-orange-300 uppercase tracking-wider">TAHUN</span>
+                      <span id="detail-year" class="text-sm font-bold text-gray-700 leading-tight">-</span>
+                  </div>
+              </div>
+
+              <!-- Extra Info List -->
+              <div class="space-y-3 bg-gray-50 rounded-3xl p-5 border border-gray-100 mb-6">
+                  <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                      <span class="text-xs text-gray-400 font-medium">Merk / Tipe</span>
+                      <span id="detail-merk" class="text-xs font-bold text-gray-700 text-right">-</span>
+                  </div>
+                  <div class="flex justify-between items-center border-b border-gray-200 pb-2">
+                      <span class="text-xs text-gray-400 font-medium">Jumlah Aset</span>
+                      <span id="detail-qty" class="text-xs font-bold text-gray-700 text-right">-</span>
+                  </div>
+                  <div class="flex justify-between items-center">
+                      <span class="text-xs text-gray-400 font-medium">Perkiraan Nilai</span>
+                      <span id="detail-price" class="text-sm font-bold text-emerald-600 text-right">-</span>
+                  </div>
+              </div>
+
+          </div>
+
+          <!-- 3. ACTION BUTTONS (STICKY BOTTOM) -->
+          <div id="modal-actions" class="p-6 bg-white border-t border-gray-50 sticky bottom-0 z-20">
+              
+              <!-- GROUP 1: ADMIN ACTIONS (Edit & Hapus) -->
+              <div id="action-admin" class="grid grid-cols-2 gap-4 hidden">
+                  <button id="btn-edit-item" class="py-3.5 rounded-2xl bg-white border-2 border-gray-100 text-gray-600 font-bold text-sm hover:border-indigo-100 hover:bg-indigo-50 hover:text-indigo-600 transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-pen-to-square"></i> Edit
+                  </button>
+                  <button id="btn-delete-item" class="py-3.5 rounded-2xl bg-red-50 text-red-500 font-bold text-sm hover:bg-red-100 transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-trash-can"></i> Hapus
+                  </button>
+              </div>
+
+              <!-- GROUP 2: PUBLIC ACTIONS (Scan Lagi) -->
+              <div id="action-public" class="hidden">
+                  <button onclick="safeToggle('modal-detail', false); APP.startPublicScan();" class="w-full py-4 bg-emerald-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-200 active:scale-95 transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-qrcode text-lg"></i> Scan Barang Lain
+                  </button>
+              </div>
+
+          </div>
+      </div>
+  </div>
+
+  <!-- MODAL PUBLIC SCAN RESULT (CLEAN UI) -->
+  <div id="modal-public" class="fixed inset-0 z-[110] bg-white hidden flex flex-col animate-fadeUp overflow-hidden">
+      
+      <!-- 1. Header Simple -->
+      <div class="px-6 py-4 flex items-center justify-between border-b border-gray-100 bg-white sticky top-0 z-10">
+          <button onclick="safeToggle('modal-public', false); APP.startPublicScan();" class="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-gray-50 transition active:scale-95">
+              <i class="fa-solid fa-arrow-left"></i>
+          </button>
+          <h3 class="text-base font-extrabold text-gray-800 uppercase tracking-wide">Detail Hasil Scan</h3>
+          <div class="w-10"></div> <!-- Penyeimbang -->
+      </div>
+
+      <!-- 2. Content Scrollable -->
+      <div class="flex-1 overflow-y-auto no-scrollbar p-6 flex flex-col items-center text-center">
+          
+          <!-- Image/Icon Placeholder -->
+          <div class="mb-6 mt-4 relative">
+              <div class="w-32 h-32 rounded-3xl bg-gray-50 flex items-center justify-center shadow-inner overflow-hidden border-4 border-white shadow-xl">
+                  <img id="pub-img" class="w-full h-full object-cover hidden">
+                  <i id="pub-icon" class="fa-solid fa-box text-4xl text-gray-300"></i>
+              </div>
+              <!-- Status Badge Floating -->
+              <div id="pub-cond-badge" class="absolute -bottom-3 left-1/2 transform -translate-x-1/2 px-4 py-1 bg-white border border-gray-100 rounded-full shadow-md text-[10px] font-bold text-gray-600 whitespace-nowrap flex items-center gap-1.5">
+                  <div id="pub-dot" class="w-2 h-2 rounded-full bg-gray-300"></div>
+                  <span id="pub-cond">Baik</span>
+              </div>
+          </div>
+
+          <!-- Title -->
+          <h2 id="pub-name" class="text-2xl font-black text-gray-800 mb-1 leading-tight px-4">Nama Barang</h2>
+          <div id="pub-id" class="inline-block px-3 py-1 bg-gray-100 rounded-lg text-xs font-mono font-bold text-gray-500 mb-8">INV-000-000</div>
+
+          <!-- Grid Info (Pastel Colors) -->
+          <div class="grid grid-cols-2 gap-4 w-full mb-8">
+              <div class="p-4 rounded-2xl bg-blue-50/50 border border-blue-50 flex flex-col items-center gap-1">
+                  <i class="fa-solid fa-location-dot text-blue-400 text-xl mb-1"></i>
+                  <span class="text-[10px] font-bold text-blue-300 uppercase tracking-wider">LOKASI</span>
+                  <span id="pub-loc" class="text-sm font-bold text-gray-700">-</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-rose-50/50 border border-rose-50 flex flex-col items-center gap-1">
+                  <i class="fa-solid fa-heart-pulse text-rose-400 text-xl mb-1"></i>
+                  <span class="text-[10px] font-bold text-rose-300 uppercase tracking-wider">KONDISI</span>
+                  <span id="pub-cond-box" class="text-sm font-bold text-gray-700">-</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-purple-50/50 border border-purple-50 flex flex-col items-center gap-1">
+                  <i class="fa-solid fa-hand-holding-dollar text-purple-400 text-xl mb-1"></i>
+                  <span class="text-[10px] font-bold text-purple-300 uppercase tracking-wider">SUMBER</span>
+                  <span id="pub-source" class="text-sm font-bold text-gray-700">-</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-orange-50/50 border border-orange-50 flex flex-col items-center gap-1">
+                  <i class="fa-regular fa-calendar-check text-orange-400 text-xl mb-1"></i>
+                  <span class="text-[10px] font-bold text-orange-300 uppercase tracking-wider">TAHUN</span>
+                  <span id="pub-year" class="text-sm font-bold text-gray-700">-</span>
+              </div>
+          </div>
+
+      </div>
+
+      <!-- 3. Bottom Action -->
+      <div class="p-6 bg-white border-t border-gray-50 sticky bottom-0 z-10 pb-8 md:pb-6">
+          <button onclick="safeToggle('modal-public', false); APP.startPublicScan();" class="w-full py-4 bg-emerald-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-200 active:scale-95 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-qrcode"></i> Scan Barang Lain
+          </button>
+      </div>
+  </div>
+
+
+  <style>.input-field { width: 100%; padding: 0.75rem; font-size: 0.875rem; border-radius: 0.75rem; border: 1px solid #e5e7eb; background-color: #ffffff; color: #374151; outline: none; transition: all; } .input-field:focus { border-color: #10b981; ring: 2px solid #10b981; } .label-text { display: block; font-size: 0.7rem; font-weight: 700; color: #6b7280; margin-bottom: 0.25rem; text-transform: uppercase; } .pb-safe { padding-bottom: env(safe-area-inset-bottom); }</style>
+  
+  <!-- <?!= include('js'); ?> -->
+
+  <script>
+    // --- TAMBAHAN LOGIKA SIDEBAR DESKTOP ---
+    APP.toggleSidebar = function() {
+        var sb = document.getElementById('desktop-sidebar');
+        var overlay = document.getElementById('desktop-sidebar-overlay');
+        if (sb.classList.contains('sidebar-closed')) {
+            sb.classList.remove('sidebar-closed');
+            sb.classList.add('sidebar-open');
+            overlay.classList.remove('hidden');
+        } else {
+            sb.classList.remove('sidebar-open');
+            sb.classList.add('sidebar-closed');
+            overlay.classList.add('hidden');
+        }
+    };
+    
+    // Override nav function untuk handle Sidebar active state
+    var originalNav = APP.nav;
+    APP.nav = function(pageId) {
+        originalNav(pageId);
+        // Reset active state di sidebar
+        document.querySelectorAll('.nav-link-desk').forEach(function(el) {
+            el.classList.remove('bg-emerald-50', 'text-emerald-600');
+        });
+        // Set active
+        var activeBtn = document.querySelector('.nav-link-desk[data-target="'+pageId+'"]');
+        if(activeBtn) activeBtn.classList.add('bg-emerald-50', 'text-emerald-600');
+
+        // Tutup sidebar otomatis di mobile/tablet setelah klik
+        var sb = document.getElementById('desktop-sidebar');
+        if(sb && sb.classList.contains('sidebar-open')) APP.toggleSidebar();
+
+        // Update Header User & Logo jika ada
+        if(getEl('header-logo')) getEl('header-logo').src = (STATE.config && STATE.config.LOGO_URL) ? STATE.config.LOGO_URL : 'https://img.icons8.com/3d-fluency/94/school-building.png';
+        if(getEl('header-user-name') && STATE.user) getEl('header-user-name').innerText = STATE.user.name;
+    };
+
+    // Tambahkan listener untuk link sidebar desktop
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.nav-link-desk').forEach(function(b) { 
+            b.onclick = function(e) { APP.nav(e.currentTarget.dataset.target); }; 
+        });
+    });
+
+    function handleCameraPermission() {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ video: true })
+        .then(function(stream) {
+          // Jika izin diberikan, matikan stream pancingan agar kamera bisa dipakai library
+          stream.getTracks().forEach(track => track.stop());
+          
+          // Panggil fungsi scanner asli Anda
+          if (typeof APP !== 'undefined' && APP.startPublicScan) {
+            APP.startPublicScan();
+          }
+        })
+        .catch(function(err) {
+          console.error("Kamera diblokir:", err);
+          if (typeof Swal !== 'undefined') {
+            Swal.fire('Izin Kamera Diperlukan', 'Mohon izinkan akses kamera pada pengaturan browser Anda.', 'error');
+          } else {
+            alert("Izin kamera diperlukan untuk melakukan scan.");
+          }
+        });
+    } else {
+      alert("Browser Anda tidak mendukung akses kamera.");
+    }
+  }
+  </script>
+</body>
+</html>
